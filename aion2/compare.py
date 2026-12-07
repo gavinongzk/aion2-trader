@@ -199,11 +199,14 @@ def build(conn, home_id: int, servers: list[dict], min_servers: int = 5, min_lis
         data["buy"] = list(valued.values())
         data["regional"] = regional_benchmark(prices, servers, home, since)
         data.update(trading_data(conn, home_id, profiles, cfg, data["regional"]))
-        data["strategies"] = strategies.screen(
+        catalog = conn.execute("SELECT item_key, name, price, captured_at FROM items WHERE server_id=?", (home_id,)).fetchall()
+        data["resale_items"] = [{"key": row["item_key"], "name": row["name"] or str(row["item_key"]),
+                                 "now": row["price"]} for row in catalog]
+        data["resale"] = strategies.screen(
             profiles, valued, data["regional"],
-            conn.execute("SELECT item_key, price, captured_at FROM items WHERE server_id=?", (home_id,)),
-            cfg, datetime.now(timezone.utc),
+            catalog, cfg, datetime.now(timezone.utc), include_below_margin=True,
         )
+        data["strategies"] = [row for row in data["resale"] if not row["below_margin"]]
         data["economy"] = {k: v for k, v in econ.items() if not k.startswith("_")}
         data["model"] = value.backtest(profiles, cfg, sections, value.world_history(conn, home_id)) | {
             "home_weight": cfg.value.home_weight, "margin": cfg.value.margin, "fee": cfg.sales_fee}

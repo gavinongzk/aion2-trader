@@ -120,6 +120,7 @@
 .market-table tr:hover td { background: color-mix(in oklch, var(--desk-accent) 4%, var(--desk-surface)); }
 .market-table small { display: block; font-size: 0.75rem; margin-top: 3px; font-weight: 400; }
 .market-decision { margin-top: 5px; font-size: 0.8rem; font-weight: 650; color: var(--desk-warm); }
+.market-screen-status { display: inline-block; margin-top: 5px; border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; font-size: 0.75rem; }
 .market-unverified { color: var(--desk-muted); }
 .market-table td > svg { display: inline; vertical-align: -2px; margin-inline-end: 4px; }
 .market-table .market-empty { text-align: center; padding-block: 36px; color: var(--desk-muted); }

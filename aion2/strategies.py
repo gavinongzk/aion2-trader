@@ -42,7 +42,7 @@ def liquidity(profile, fair, as_of):
             "passes": days >= MIN_ACTIVE_DAYS and events >= MIN_EVENTS}
 
 
-def screen(profiles, valuations, regional, item_rows, cfg, now):
+def screen(profiles, valuations, regional, item_rows, cfg, now, *, include_below_margin=False):
     """Rank one-unit value entries and server-to-World spreads after fees."""
     results = []
     for row in item_rows:
@@ -68,7 +68,8 @@ def screen(profiles, valuations, regional, item_rows, cfg, now):
             payout = estimate * (1 - fee)
             profit = payout - ask
             roi = profit / ask
-            if roi < cfg.strategy.flip_min_roi:
+            below_margin = roi < cfg.strategy.flip_min_roi
+            if below_margin and not include_below_margin:
                 continue
             flags = []
             if not evidence["passes"]:
@@ -82,5 +83,6 @@ def screen(profiles, valuations, regional, item_rows, cfg, now):
                 "fair": fair, "target": estimate, "fee": fee, "profit": profit, "roi": roi,
                 "buy_below": payout / (1 + cfg.strategy.flip_min_roi), "servers": benchmark["servers"],
                 "liquidity": evidence, "flags": flags,
+                "below_margin": below_margin,
             })
-    return sorted(results, key=lambda row: (bool(row["flags"]), -row["profit"], row["key"]))
+    return sorted(results, key=lambda row: (row["below_margin"], bool(row["flags"]), -row["profit"], row["key"]))
