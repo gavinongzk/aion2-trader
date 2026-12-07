@@ -175,6 +175,8 @@ export interface Comparison {
   crafts?: CraftQuote[]
   regional?: Record<string, RegionalPrice>
   strategies?: StrategyIdea[]
+  resale?: StrategyIdea[]
+  resale_items?: Pick<Valuation, 'key' | 'name' | 'now'>[]
 }
 
 export interface StrategyIdea {
@@ -191,6 +193,7 @@ export interface StrategyIdea {
   servers: number
   liquidity: { active_days: number; events: number; outliers: number; exit: number | null; passes: boolean }
   flags: string[]
+  below_margin?: boolean
 }
 
 export interface RegionalPrice {

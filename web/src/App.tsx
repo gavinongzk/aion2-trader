@@ -169,14 +169,41 @@ function BuyDesk({ data, select, oldMarket }: { data: Comparison; select: (key: 
   </section>
 }
 
+const resaleStatuses = {
+  all: 'All items',
+  pass: 'Passes screen',
+  watch: 'Watch',
+  low: 'Below target return',
+  missing: 'Insufficient evidence',
+  unlisted: 'No listing',
+  stale: 'Stale snapshot',
+} as const
+type ResaleStatus = Exclude<keyof typeof resaleStatuses, 'all'>
+type ResaleItem = NonNullable<Comparison['resale_items']>[number]
+
+function resaleStatus(row: StrategyIdea, oldMarket: boolean): ResaleStatus {
+  if (oldMarket) return 'stale'
+  if (row.below_margin) return 'low'
+  return row.flags.length ? 'watch' : 'pass'
+}
+
 function SellDesk({ data, select, oldMarket }: { data: Comparison; select: (key: number) => void; oldMarket: boolean }) {
   const [view, setView] = useState<'holdings' | 'flips'>('holdings')
   const [query, setQuery] = useState('')
   const [world, setWorld] = useState(true)
+  const [status, setStatus] = useState<keyof typeof resaleStatuses>('all')
   const fee = world ? WORLD_FEE : data.model.fee
   const regional = data.regional ?? {}
-  const rows = data.strategies?.filter((entry) => entry.kind === (world ? 'spread' : 'value')
-    && !entry.flags.length && entry.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const evaluated = (data.resale ?? data.strategies ?? []).filter((entry) => entry.kind === (world ? 'spread' : 'value'))
+  const keys = new Set(evaluated.map((row) => row.key))
+  const matches = (name: string, rowStatus: ResaleStatus) =>
+    (status === 'all' || status === rowStatus) && name.toLowerCase().includes(query.trim().toLowerCase())
+  const rows = evaluated.filter((row) => matches(row.name, resaleStatus(row, oldMarket)))
+  const others = (data.resale_items ?? data.buy).filter((item) => !keys.has(item.key))
+    .map((item) => ({ ...item, status: (item.now == null ? 'unlisted' : oldMarket ? 'stale' : 'missing') as ResaleStatus }))
+    .filter((item) => matches(item.name, item.status))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const total = rows.length + others.length
   return <section className="market-panel">
     <div className="market-panel-head">
       <div className="market-switch" aria-label="Selling view" role="group">
@@ -185,6 +212,10 @@ function SellDesk({ data, select, oldMarket }: { data: Comparison; select: (key:
       </div>
       <div className="market-controls">
         {view === 'flips' && <SearchBox value={query} setValue={setQuery} label="Search resale ideas" />}
+        {view === 'flips' && <select aria-label="Resale status" value={status}
+          onChange={(event) => setStatus(event.target.value as keyof typeof resaleStatuses)}>
+          {Object.entries(resaleStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>}
         <SaleMarket world={world} setWorld={setWorld} />
       </div>
     </div>
@@ -192,7 +223,10 @@ function SellDesk({ data, select, oldMarket }: { data: Comparison; select: (key:
       <p className="mb-3 text-sm text-muted-foreground">Enter what you own and what you paid. Check the live sale price against your break-even price before listing.</p>
       <HoldingsTable items={data.buy} fee={fee} regional={world ? regional : undefined} onSelect={(item) => select(item.key)} />
     </div>
-    {view === 'flips' && <StrategyTable rows={rows} oldMarket={oldMarket} />}
+    {view === 'flips' && <>
+      <p className="market-panel-foot" aria-live="polite">{count(total)} {total === 1 ? 'item' : 'items'}</p>
+      <StrategyTable rows={rows} others={others} oldMarket={oldMarket} empty="No items match these filters." />
+    </>}
     {world && <p className="market-panel-foot">{view === 'flips'
       ? 'The screen caps the regional sale estimate with turnover evidence. Check the World listing price and depth in game.'
       : 'Stock estimates use the lower quartile of regional server asks, less the 20% fee.'}</p>}
@@ -420,24 +454,39 @@ function HoldScenario({ fee }: { fee: number }) {
   </details>
 }
 
-function StrategyTable({ rows, oldMarket, track }: { rows: StrategyIdea[] | undefined; oldMarket: boolean; track?: (row: StrategyIdea) => React.ReactNode }) {
+function StrategyTable({ rows, oldMarket, track, empty, others = [] }: {
+  rows: StrategyIdea[] | undefined
+  oldMarket: boolean
+  track?: (row: StrategyIdea) => React.ReactNode
+  empty?: string
+  others?: (ResaleItem & { status: ResaleStatus })[]
+}) {
   return <div className="market-scroll" role="region" aria-label="Screened opportunities" tabIndex={0}>
     <table className="market-table">
       <thead><tr><th scope="col">Item and next action</th><th scope="col">Server ask</th><th scope="col">Max entry</th><th scope="col">Est. exit</th><th scope="col">Net profit / ROI</th><th scope="col">Local turnover</th></tr></thead>
-      <tbody>{rows?.map((row) => <tr key={row.key}>
+      <tbody>{rows?.map((row) => {
+        const status = resaleStatus(row, oldMarket)
+        return <tr key={row.key}>
         <td><details className="market-disclosure"><summary>{row.name}</summary>
           <p>Regional fair value {kina(row.fair)} Kina from fresh server asks across {row.servers} same-faction servers. Exit fee {percent(row.fee)}.</p>
           <p>Max entry {count(Math.floor(row.buy_below))} Kina. At the quoted entry, break even at {count(Math.ceil(row.entry / (1 - row.fee)))} Kina. The minimum sale price for the return target is {count(Math.ceil(row.target * row.entry / row.buy_below))} Kina.</p>
           <p>{row.liquidity.outliers} price outliers excluded. Listing movements can include withdrawals.</p>
           {track?.(row)}
-        </details><div className="market-decision">{oldMarket ? 'Refresh prices' : row.flags.length ? 'Wait' : row.kind === 'spread' ? 'Check World Market first' : 'Check price for one-unit test'}</div>
+        </details><span className={`market-screen-status ${status === 'pass' ? 'positive' : 'market-stale'}`}>
+          {resaleStatuses[status]}
+        </span><div className="market-decision">{oldMarket ? 'Refresh prices' : status !== 'pass' ? 'Wait' : row.kind === 'spread' ? 'Check World Market first' : 'Check price for one-unit test'}</div>
           {row.flags.length ? <small>{row.flags.join(' · ')}</small> : <small>Max entry {count(Math.floor(row.buy_below))} Kina</small>}</td>
         <td>{units(row.entry)}</td><td>{units(row.buy_below)}</td><td>{units(row.target)}</td>
-        <td className={row.flags.length || oldMarket ? 'market-unverified' : 'positive'}>{delta(row.profit)}<small>{row.flags.length ? 'Unverified' : percent(row.roi)}</small></td>
+        <td className={status === 'pass' ? 'positive' : 'market-unverified'}>{delta(row.profit)}<small>{status === 'watch' ? 'Unverified' : percent(row.roi)}</small></td>
         <td>{row.liquidity.events} inferred<small>{row.liquidity.active_days} active days / 7</small></td>
+      </tr>})}
+      {others.map((item) => <tr key={item.key}>
+        <td><strong>{item.name}</strong><br /><span className="market-screen-status market-unverified">{resaleStatuses[item.status]}</span>
+          <small>{item.status === 'missing' ? 'Fresh entry price or exit benchmark unavailable' : item.status === 'stale' ? 'Refresh prices' : 'Wait for a server listing'}</small></td>
+        <td>{units(item.now)}</td><td>—</td><td>—</td><td>—</td><td>—</td>
       </tr>)}
-      {!rows?.length && <tr><td colSpan={6} className="market-empty">{rows
-        ? 'No trade to take from this screen. Open the strategy watchlist to see why candidates are on hold.'
+      {!rows?.length && !others.length && <tr><td colSpan={6} className="market-empty">{rows
+        ? empty ?? 'No trade to take from this screen. Open the strategy watchlist to see why candidates are on hold.'
         : 'Strategy results will appear with the next rebuilt snapshot.'}</td></tr>}</tbody>
     </table>
   </div>
