@@ -41,8 +41,8 @@ export async function saveHoldings(list: Holding[]): Promise<void> {
 }
 
 /** What selling one holding is worth now: listed at the resale price, after the market fee. */
-export function sale(h: Holding, v: Valuation | undefined, fee: number) {
-  const price = v?.list_at ?? v?.fair ?? v?.now ?? null
+export function sale(h: Holding, v: Valuation | undefined, fee: number, benchmark?: number | null) {
+  const price = benchmark === undefined ? v?.list_at ?? v?.fair ?? v?.now ?? null : benchmark
   const net = price == null ? null : price * (1 - fee)
   return {
     price,

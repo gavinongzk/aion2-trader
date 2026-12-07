@@ -170,6 +170,63 @@ export interface Comparison {
   buy: Valuation[]
   model: Model
   economy?: Economy
+  market_as_of?: string | null
+  flips?: FlipQuote[]
+  crafts?: CraftQuote[]
+  regional?: Record<string, RegionalPrice>
+  strategies?: StrategyIdea[]
+}
+
+export interface StrategyIdea {
+  kind: 'value' | 'spread'
+  key: number
+  name: string
+  entry: number
+  fair: number
+  target: number
+  fee: number
+  profit: number
+  roi: number
+  buy_below: number
+  servers: number
+  liquidity: { active_days: number; events: number; outliers: number; exit: number | null; passes: boolean }
+  flags: string[]
+}
+
+export interface RegionalPrice {
+  fair: number
+  sale: number
+  servers: number
+}
+
+export interface FlipQuote {
+  key: number
+  name: string
+  qty: number
+  unit_cost: number
+  resale: number
+  net_per_unit: number
+  roi: number
+  per_day: number
+  reasons: string[]
+}
+
+export interface CraftQuote {
+  key: number
+  name: string
+  category: string | null
+  profile: string | null
+  as_of: string
+  cost: number | null
+  market_cost: number | null
+  ask: number | null
+  recent_sale: number | null
+  listings: number | null
+  missing: number | null
+  carried: number | null
+  liquidity?: StrategyIdea['liquidity'] | null
+  servers?: number | null
+  materials: { name: string; qty: number | null; cost: number | null; method: string | null }[]
 }
 
 export async function loadComparison(): Promise<Comparison> {

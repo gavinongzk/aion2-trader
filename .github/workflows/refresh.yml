@@ -76,6 +76,30 @@ jobs:
           path: reports/compare.json
           key: compare-${{ github.run_id }}
 
+      - name: Forecast history cache date
+        id: forecast_date
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the frozen cohort history
+        id: forecast_history
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/forecast-history.json
+          key: forecast-history-v1-${{ steps.forecast_date.outputs.day }}
+          restore-keys: forecast-history-v1-
+
+      - name: Update the cohort history and coverage
+        id: forecast_collect
+        continue-on-error: true
+        run: python -m aion2.forecast --config config.cloud.toml --daily
+
+      - name: Save the frozen cohort history
+        if: steps.forecast_collect.outcome == 'success' && steps.forecast_history.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: reports/forecast-history.json
+          key: forecast-history-v1-${{ steps.forecast_date.outputs.day }}
+
       - name: Post to Discord and write the bot's data
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}

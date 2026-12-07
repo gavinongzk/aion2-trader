@@ -20,9 +20,9 @@ import statistics
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import db, scorecard, value
+from . import analysis, db, scorecard, strategies, value
 from .api import ApiError, Client
-from .collect import RETRIES, collect_items, resolve_server
+from .collect import RETRIES, collect_crafts, collect_items, craft_request, recipe_materials, resolve_server
 from .config import Config
 from .stats import quantile
 
@@ -69,22 +69,76 @@ def collect(cfg: Config, log=print) -> tuple[int, list[dict]]:
             log(f"  {s['name']} ({s.get('faction')}): {collect_items(client, conn, s['server_id'])} items")
         except ApiError as e:  # an outage: that server keeps its last prices
             log(f"  {s['name']}: skipped ({e})")
+    craft_stamp = conn.execute("SELECT MAX(updated_at) FROM crafts WHERE server_id=?", (home_id,)).fetchone()[0]
+    if not craft_stamp or datetime.fromisoformat(craft_stamp) <= fresh_after:
+        client.server = home_id
+        try:
+            log(f"  crafts: {collect_crafts(client, conn, home_id)}")
+        except ApiError as e:
+            log(f"  crafts: skipped ({e})")
     conn.close()
     return home_id, peers
+
+
+def trading_data(conn, home_id: int, profiles, cfg: Config, regional: dict | None = None) -> dict:
+    """Export the home market's resale ideas and all tracked craft quotes, including gaps."""
+    stamp = conn.execute(
+        "SELECT COALESCE(MAX(captured_at), MAX(updated_at)) FROM items WHERE server_id=?", (home_id,)
+    ).fetchone()[0]
+    flips = [{"key": idea.item_key, "name": idea.name, "reasons": idea.reasons, **idea.metrics}
+             for idea in analysis.flips(profiles, cfg)]
+    craft_source = db.load_response(conn, home_id, "/crafts", {}) or {}
+    crafts = []
+    for row in conn.execute("SELECT * FROM crafts WHERE server_id=? ORDER BY target_key", (home_id,)):
+        key = row["target_key"]
+        detail = db.load_response(conn, home_id, *craft_request(key)) or {}
+        profile = profiles.get(key)
+        as_of = craft_source.get("captured_at") or row["updated_at"]
+        quoted_at = datetime.fromisoformat(as_of)
+        benchmark = (regional or {}).get(key)
+        evidence = strategies.liquidity(profile, benchmark["fair"], quoted_at) if profile and benchmark else None
+        sales = profile.trades.since(quoted_at - timedelta(days=7), quoted_at).sales if profile else []
+        crafts.append({
+            "key": key, "name": row["name"] or str(key), "category": row["category"],
+            "profile": row["profile_label"], "as_of": as_of,
+            "cost": row["cost"], "market_cost": row["cost_market"], "ask": row["market_price"],
+            "recent_sale": statistics.median(price for _, price in sales) if sales else None,
+            "listings": row["listings"], "missing": row["missing"], "carried": row["carried"],
+            "liquidity": evidence,
+            "servers": benchmark["servers"] if benchmark else None,
+            "materials": [{"name": m.get("name") or str(m.get("material_key")), "qty": m.get("expected"),
+                           "cost": m.get("subtotal"), "method": m.get("method")}
+                          for m in recipe_materials(detail)],
+        })
+    return {"market_as_of": stamp, "flips": flips, "crafts": crafts}
 
 
 def server_prices(conn, server_id: int, since: str, min_listings: int) -> dict[int, dict]:
     """Each listed item's 24h median cheapest price and its latest listings and category."""
     latest = {r["item_key"]: r for r in conn.execute(
-        """SELECT item_key, name, category, section_id, price, listings FROM items
+        """SELECT item_key, name, category, section_id, price, listings, captured_at FROM items
            WHERE server_id=? AND price > 0 AND listings >= ?""", (server_id, min_listings))}
     history: dict[int, list[float]] = {}
     for r in conn.execute("""SELECT item_key, price FROM item_snapshots
                              WHERE server_id=? AND captured_at >= ? AND price > 0""", (server_id, since)):
         history.setdefault(r["item_key"], []).append(r["price"])
     return {key: {"name": r["name"], "category": r["category"], "section": r["section_id"],
-                  "price": statistics.median(history.get(key) or [r["price"]]), "listings": r["listings"]}
+                  "price": statistics.median(history.get(key) or [r["price"]]), "listings": r["listings"],
+                  "captured_at": r["captured_at"]}
             for key, r in latest.items()}
+
+
+def regional_benchmark(prices: dict, servers: list[dict], home: dict, since: str) -> dict:
+    """Same-faction server asks as a proxy for the shared market. Ignore older quotes."""
+    faction, region = home.get("faction"), home.get("region")
+    cutoff = datetime.fromisoformat(since)
+    eligible = {s["server_id"]: {
+        key: item for key, item in prices[s["server_id"]].items()
+        if item["captured_at"] and datetime.fromisoformat(item["captured_at"]) >= cutoff
+    } for s in servers if faction and region and s.get("faction") == faction and s.get("region") == region}
+    # Include the home market in the benchmark and reuse the existing median and lower quartile.
+    return {key: {"fair": row["world"], "sale": row["world_low"], "servers": row["world_servers"]}
+            for key, row in value.world_prices(eligible, home_id=-1).items()}
 
 
 def build(conn, home_id: int, servers: list[dict], min_servers: int = 5, min_listings: int = 2,
@@ -143,6 +197,13 @@ def build(conn, home_id: int, servers: list[dict], min_servers: int = 5, min_lis
     if cfg is not None:
         valued, profiles, econ, sections = value.value_all(conn, home_id, prices, cfg, names.get(home_id, "your server"))
         data["buy"] = list(valued.values())
+        data["regional"] = regional_benchmark(prices, servers, home, since)
+        data.update(trading_data(conn, home_id, profiles, cfg, data["regional"]))
+        data["strategies"] = strategies.screen(
+            profiles, valued, data["regional"],
+            conn.execute("SELECT item_key, price, captured_at FROM items WHERE server_id=?", (home_id,)),
+            cfg, datetime.now(timezone.utc),
+        )
         data["economy"] = {k: v for k, v in econ.items() if not k.startswith("_")}
         data["model"] = value.backtest(profiles, cfg, sections, value.world_history(conn, home_id)) | {
             "home_weight": cfg.value.home_weight, "margin": cfg.value.margin, "fee": cfg.sales_fee}

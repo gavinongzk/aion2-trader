@@ -1,0 +1,129 @@
+{
+  "server": 12510,
+  "market": "server",
+  "region": "AS",
+  "faction": "Asmodian",
+  "bucket_hours": 6,
+  "items": [
+    {
+      "key": 610610013,
+      "name": "Odyle",
+      "section": "materials"
+    },
+    {
+      "key": 610610015,
+      "name": "Pure Odyle",
+      "section": "materials"
+    },
+    {
+      "key": 516530001,
+      "name": "Amplify Stone (Unique)",
+      "section": "materials"
+    },
+    {
+      "key": 602460001,
+      "name": "Sealed Black Fragment Wings",
+      "section": "materials"
+    },
+    {
+      "key": 610511015,
+      "name": "Wrathful Ego",
+      "section": "materials"
+    },
+    {
+      "key": 610610014,
+      "name": "Fine Odyle",
+      "section": "materials"
+    },
+    {
+      "key": 610511014,
+      "name": "Wrathful Will",
+      "section": "materials"
+    },
+    {
+      "key": 610511013,
+      "name": "Wrathful Mind",
+      "section": "materials"
+    },
+    {
+      "key": 610680054,
+      "name": "Pujery",
+      "section": "materials"
+    },
+    {
+      "key": 610530014,
+      "name": "Spiritstone",
+      "section": "materials"
+    },
+    {
+      "key": 610660034,
+      "name": "Radiant Sapphire Gemstone",
+      "section": "materials"
+    },
+    {
+      "key": 602460002,
+      "name": "Sealed Blue Wave Wings",
+      "section": "materials"
+    },
+    {
+      "key": 510716020,
+      "name": "Artisan's Fruit Salad",
+      "section": "consumables"
+    },
+    {
+      "key": 514310035,
+      "name": "Artwork: Fire Temple",
+      "section": "consumables"
+    },
+    {
+      "key": 511060025,
+      "name": "Status Effect Resist Scroll",
+      "section": "consumables"
+    },
+    {
+      "key": 511351003,
+      "name": "Superior Abyssal Manastone",
+      "section": "consumables"
+    },
+    {
+      "key": 510715026,
+      "name": "Dark Dragon's Beef Wellington",
+      "section": "consumables"
+    },
+    {
+      "key": 512400018,
+      "name": "Radiant Love Wings",
+      "section": "consumables"
+    },
+    {
+      "key": 511360004,
+      "name": "Superior Manastone",
+      "section": "consumables"
+    },
+    {
+      "key": 513560003,
+      "name": "Intermediate Soulstone",
+      "section": "consumables"
+    },
+    {
+      "key": 514310052,
+      "name": "Artwork: Urugugu",
+      "section": "consumables"
+    },
+    {
+      "key": 510800007,
+      "name": "Festival Shugo Transformation Candy",
+      "section": "consumables"
+    },
+    {
+      "key": 511351002,
+      "name": "Intermediate Abyssal Manastone",
+      "section": "consumables"
+    },
+    {
+      "key": 511360003,
+      "name": "Intermediate Manastone",
+      "section": "consumables"
+    }
+  ]
+}
