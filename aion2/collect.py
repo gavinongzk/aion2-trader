@@ -92,6 +92,7 @@ def collect_items(client: Client, conn, server_id: int) -> int:
 def collect_crafts(client: Client, conn, server_id: int) -> int:
     listing = client.get("/crafts")
     stamp = db.now()
+    db.save_response(conn, server_id, "/crafts", {}, {"captured_at": listing.get("captured_at")})
     conn.execute("DELETE FROM crafts WHERE server_id=?", (server_id,))
     for t in listing["targets"]:
         conn.execute("INSERT INTO crafts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",

@@ -2,7 +2,7 @@ import unittest
 
 from aion2 import db
 from aion2.analysis import latest_server
-from aion2.compare import build, comparable, typical_ratio
+from aion2.compare import build, comparable, regional_benchmark, typical_ratio
 
 SERVERS = [
     {"server_id": 1, "name": "Home", "region": "AS", "faction": "Asmodian"},
@@ -42,6 +42,24 @@ class TypicalRatio(unittest.TestCase):
 
     def test_one_absurd_ratio_is_trimmed(self):
         self.assertAlmostEqual(typical_ratio([1.0] * 9 + [500.0]), 1.0)
+
+
+class RegionalBenchmark(unittest.TestCase):
+    def test_uses_fresh_quotes_from_same_region_and_faction(self):
+        servers = [
+            {"server_id": i, "region": "AS", "faction": "Asmodian"} for i in range(1, 8)
+        ] + [
+            {"server_id": 8, "region": "AS", "faction": "Elyos"},
+            {"server_id": 9, "region": "EU", "faction": "Asmodian"},
+        ]
+        prices = {i: {10: {"price": i * 100, "captured_at": "2026-12-07T00:00:00Z"}}
+                  for i in range(1, 10)}
+        prices[6][10]["captured_at"] = "2026-12-05T00:00:00Z"
+        prices[7][10]["captured_at"] = None
+        benchmark = regional_benchmark(prices, servers, servers[0], "2026-12-06T00:00:00Z")
+        self.assertEqual(benchmark, {10: {"fair": 300, "sale": 200, "servers": 5}})
+        del prices[5][10]
+        self.assertEqual(regional_benchmark(prices, servers, servers[0], "2026-12-06T00:00:00Z"), {})
 
 
 class Build(unittest.TestCase):

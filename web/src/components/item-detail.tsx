@@ -4,7 +4,8 @@ import { ValuationPanel } from '@/components/valuation-panel'
 import { Badge } from '@/components/ui/badge'
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { count, kina, pct, ratioColor, ratioInk, sectionLabel, type Item, type Server, type Valuation } from '@/lib/data'
+import { count, kina, pct, ratioColor, ratioInk, sectionLabel, type Item, type RegionalPrice, type Server, type Valuation } from '@/lib/data'
+import { WORLD_FEE } from '@/lib/opportunities'
 import { cn } from '@/lib/utils'
 
 const config = { price: { label: 'Cheapest price' } } satisfies ChartConfig
@@ -27,6 +28,7 @@ export function ItemDetail({
   homeId,
   fee,
   onClose,
+  regional,
 }: {
   valuation: Valuation | null
   item?: Item
@@ -34,6 +36,7 @@ export function ItemDetail({
   homeId: number
   fee: number
   onClose: () => void
+  regional?: RegionalPrice
 }) {
   const homeName = servers.get(homeId)?.name ?? 'your server'
   const rows: Row[] = item
@@ -64,7 +67,13 @@ export function ItemDetail({
               <SheetTitle className="text-xl">{valuation.name}</SheetTitle>
               <SheetDescription>{valuation.category ?? sectionLabel(valuation.section)}</SheetDescription>
             </SheetHeader>
+            {regional && <section className="grid gap-2 px-4" aria-label="Regional benchmark">
+              <h3 className="text-sm font-semibold">Regional benchmark</h3>
+              <p className="text-sm">Fair value {kina(regional.fair)} · World sale target {kina(regional.sale)} · After fee {kina(regional.sale * (1 - WORLD_FEE))}</p>
+              <p className="text-xs text-muted-foreground">Median and lower quartile of fresh asks across {regional.servers} same-faction servers.</p>
+            </section>}
             <div className="px-4">
+              <h3 className="mb-2 text-sm font-semibold">Server Market valuation</h3>
               <ValuationPanel v={valuation} homeName={homeName} fee={fee} />
             </div>
           </>
@@ -74,8 +83,7 @@ export function ItemDetail({
             <div className="grid gap-1 px-4 pt-4">
               <h3 className="text-sm font-semibold">On other servers, for reference</h3>
               <p className="text-xs text-muted-foreground">
-                Each server is its own economy, so these prices don't set {homeName}'s fair value directly: only the
-                ratios between similar items do. Median <span className="tabular">{kina(item.median)}</span> over{' '}
+                Median <span className="tabular">{kina(item.median)}</span> across{' '}
                 {item.servers} servers; they usually differ {item.spread.toFixed(1)}× (p90 ÷ p10).
               </p>
             </div>

@@ -5,7 +5,7 @@ import { Verdict } from '@/components/verdict'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { kina, pct, type Valuation } from '@/lib/data'
+import { count, kina, pct, type RegionalPrice, type Valuation } from '@/lib/data'
 import { loadHoldings, sale, saveHoldings, type Holding } from '@/lib/holdings'
 import { cn } from '@/lib/utils'
 
@@ -18,16 +18,19 @@ export function HoldingsTable({
   items,
   fee,
   onSelect,
+  regional,
 }: {
   items: Valuation[]
   fee: number
   onSelect: (item: Valuation) => void
+  regional?: Record<string, RegionalPrice>
 }) {
   const [list, setList] = useState<Holding[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [qty, setQty] = useState('1')
   const [paid, setPaid] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     loadHoldings().then(setList, (e: Error) => setError(e.message))
@@ -37,20 +40,39 @@ export function HoldingsTable({
   const byName = useMemo(() => new Map(items.map((v) => [v.name.toLowerCase(), v])), [items])
   const picked = byName.get(name.trim().toLowerCase())
 
-  const update = (next: Holding[]) => {
-    setList(next)
-    saveHoldings(next).then(() => setError(null), (e: Error) => setError(`Not saved: ${e.message}`))
+  const update = async (next: Holding[]) => {
+    setSaving(true)
+    try {
+      await saveHoldings(next)
+      setList(next)
+      setError(null)
+      return true
+    } catch (e) {
+      setError(`Not saved: ${(e as Error).message}`)
+      return false
+    } finally {
+      setSaving(false)
+    }
   }
-  const add = () => {
-    const n = Math.max(1, Math.round(Number(qty) || 1))
-    if (!picked || !list) return
+  const add = async () => {
+    const n = Number(qty)
+    if (!picked || !list || saving || !Number.isSafeInteger(n) || n < 1) return
     const price = paid.trim() ? Number(paid.replace(/[,\s]/g, '')) : null
+    if (price != null && (!Number.isFinite(price) || price < 0)) {
+      setError('Enter a valid, nonnegative price per unit.')
+      return
+    }
     const existing = list.find((h) => h.key === picked.key)
-    update(
+    const saved = await update(
       existing
-        ? list.map((h) => (h.key === picked.key ? { ...h, qty: h.qty + n, paid: price ?? h.paid } : h))
+        ? list.map((h) => h.key === picked.key ? {
+          ...h,
+          qty: h.qty + n,
+          paid: price == null || h.paid == null ? null : (h.qty * h.paid + n * price) / (h.qty + n),
+        } : h)
         : [...list, { key: picked.key, name: picked.name, qty: n, paid: price }],
     )
+    if (!saved) return
     setName('')
     setQty('1')
     setPaid('')
@@ -58,7 +80,8 @@ export function HoldingsTable({
 
   if (!list) return <p className="text-sm text-muted-foreground">{error ?? 'Loading…'}</p>
 
-  const rows = list.map((h) => ({ h, v: byKey.get(h.key), s: sale(h, byKey.get(h.key), fee) }))
+  const rows = list.map((h) => ({ h, v: byKey.get(h.key),
+    s: sale(h, byKey.get(h.key), fee, regional ? regional[h.key]?.sale ?? null : undefined) }))
   const total = rows.reduce((a, r) => a + (r.s.total ?? 0), 0)
   const profits = rows.filter((r) => r.s.profit != null)
   const profit = profits.reduce((a, r) => a + r.s.profit!, 0)
@@ -69,7 +92,7 @@ export function HoldingsTable({
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          add()
+          void add()
         }}
       >
         <label className="grid min-w-56 flex-1 gap-1 text-xs text-muted-foreground">
@@ -89,7 +112,7 @@ export function HoldingsTable({
           Paid each (optional)
           <Input inputMode="numeric" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="e.g. 250000" />
         </label>
-        <Button type="submit" disabled={!picked}>
+        <Button type="submit" disabled={!picked || saving}>
           <Plus /> Add
         </Button>
       </form>
@@ -102,7 +125,7 @@ export function HoldingsTable({
             <TableRow>
               <TableHead>Item</TableHead>
               <TableHead className="text-right">Qty</TableHead>
-              <TableHead className="text-right">List at</TableHead>
+              <TableHead className="text-right">Estimated sale</TableHead>
               <TableHead className="text-right" title="how often a listing at the going rate sold within 1 and 3 days">Sold in 1d · 3d</TableHead>
               <TableHead className="text-right">You get</TableHead>
               <TableHead className="text-right">Profit</TableHead>
@@ -113,14 +136,22 @@ export function HoldingsTable({
             {rows.map(({ h, v, s }) => (
               <TableRow key={h.key} className={cn(v && 'cursor-pointer')} onClick={() => v && onSelect(v)}>
                 <TableCell className="min-w-56 whitespace-normal">
-                  <div className="font-medium">{h.name}</div>
+                  {v ? <button type="button" className="text-left font-medium" onClick={(event) => {
+                    event.stopPropagation()
+                    onSelect(v)
+                  }}>{h.name}</button> : <div className="font-medium">{h.name}</div>}
                   {v && <Verdict label={v.label} className="text-xs text-muted-foreground" />}
-                  <div className="mt-1 max-w-80 text-xs text-muted-foreground">{note(v, s.price)}</div>
+                  <div className="mt-1 max-w-80 text-xs text-muted-foreground">{regional
+                    ? regional[h.key] ? `Regional lower quartile · ${regional[h.key].servers} servers` : 'No regional benchmark'
+                    : note(v, s.price)}</div>
                 </TableCell>
                 <TableCell className="tabular text-right">{h.qty}</TableCell>
-                <TableCell className="tabular text-right font-medium">{kina(s.price)}</TableCell>
+                <TableCell className="tabular text-right font-medium">
+                  {kina(s.price)}
+                  {h.paid != null && <div className="text-xs text-muted-foreground">Break-even {count(Math.ceil(h.paid / (1 - fee)))}</div>}
+                </TableCell>
                 <TableCell className="tabular text-right text-muted-foreground">
-                  {v?.fill_3d != null ? `${share(v.fill_1d)} · ${share(v.fill_3d)}` : '–'}
+                  {!regional && v?.fill_3d != null ? `${share(v.fill_1d)} · ${share(v.fill_3d)}` : '–'}
                 </TableCell>
                 <TableCell className="tabular text-right">
                   <div>{kina(s.total)}</div>
@@ -129,13 +160,14 @@ export function HoldingsTable({
                 <TableCell className={cn('tabular text-right', s.profit != null && (s.profit >= 0 ? 'text-good' : 'text-critical'))}>
                   {s.profit == null ? <span className="text-muted-foreground">–</span> : <>
                     <div>{s.profit >= 0 ? '+' : '−'}{kina(Math.abs(s.profit))}</div>
-                    <div className="text-[11px]">{pct(1 + s.roi!)}</div>
+                    {s.roi != null && <div className="text-[11px]">{pct(1 + s.roi)}</div>}
                   </>}
                 </TableCell>
                 <TableCell>
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={saving}
                     aria-label={`Remove ${h.name}`}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -170,9 +202,10 @@ export function HoldingsTable({
         </Table>
       </div>
       <p className="text-xs text-muted-foreground">
-        List at = what's been selling lately, or the fair value when lower. Sold in 1d · 3d = how often a listing at the going
+        {regional ? 'World sale targets use regional server listings. World fill rates are unavailable. Profit requires a recorded cost.'
+        : <>Estimated sale uses what's been selling lately, or the fair value when lower. Sold in 1d · 3d = how often a listing at the going
         rate sold within a day and within 3 days, over the last 2 weeks. Profit counts only the items with a price paid. List in the
-        evening (21:00–00:00), when the most sales happen. There's no signal for which day to sell: none beat waiting in the backtest.
+        evening (21:00–00:00), when the most sales happen. There's no signal for which day to sell: none beat waiting in the backtest.</>}
       </p>
     </div>
   )

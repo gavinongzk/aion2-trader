@@ -127,7 +127,7 @@ forecast of the price itself the fair value is no better than today's price: its
 listings below the recent level. Similar items can't be replayed until the other servers have
 history; it builds up each time `compare` runs.
 
-**The economy** (`economy.py`, the dashboard's economy section). The API has no Kina balances, so
+**The economy** (`economy.py`). The API has no Kina balances, so
 the money supply can't be measured. What can is the other side of MV = PQ, on a fixed basket of the
 items priced on 90% of the last 21 days (218 on Hadala): the **Kina spent** on the market each day
 (from the inferred sales), the **price level** (a trimmed-mean index of what the basket costs), the
@@ -163,7 +163,7 @@ whether it becomes a signal; the item reasons mention a section moving 5%+ in a 
   a replay needs about a week. `compare` stores them every run, so both can be tested from about
   2026-11-09.
 
-**The world server** (`value.world_prices`, `apply_world`; the dashboard's top section). Each server
+**The world server** (`value.world_prices`, `apply_world`). Each server
 has been its own economy, but a world server that merges the markets should pull prices to one world
 price. So each item is compared with the same item on the other servers: the **world price** is the
 median of their 24h prices (5+ servers), and the **merge target** their cheaper quarter, since every
@@ -208,11 +208,41 @@ scored apart (`buy+slow`). `compare` does this, and the bot runs `compare` on ea
 
 ### The web app
 
-`web/` is a Vite + React + TypeScript app (Tailwind, shadcn/ui, TanStack Table, Recharts) that
-reads `reports/compare.json`. It opens on the valuations (rating filters, best first; an item shows
-its buy-below / fair / resell prices, a football-field chart of the estimates, the similar items
-used and its 14-day price), then how the model works with its backtest, then how your server
-compares with the others.
+`web/` is a Vite + React + TypeScript app that reads `reports/compare.json` for the configured server.
+
+- **Buy for use** ranks server listings against the median of fresh prices across at least five
+  same-faction servers in the region. With less coverage, it uses recent estimated local sales,
+  the median of up to seven earlier daily prices, or a local price estimate.
+  The buy target is 10% below that reference.
+- **Sell for profit** estimates proceeds and profit on your stock after the configured market fee.
+  Buy-to-resell opportunities use the same demand and margin rules as the flip strategy.
+- **Craft for profit** compares buying ingredients with the API's optimized sourcing estimate.
+  Profit uses the lower of the listed price and an available recent sales estimate, after the fee.
+  Recipes with missing inputs show no profit estimate.
+
+The World Market option in Sell and Craft uses the lower quartile of those regional server asks
+as the sale target and deducts the 20% World Market fee. Aion2.Exchange exposes server prices,
+so these estimates use server listings as a proxy. Cost to buy or craft still comes from the
+configured server. Choose Server Market for the local sale target and configured server fee.
+
+**Strategies** screens one-unit server-to-World spreads and local value entries. Both use
+the configured minimum flip ROI after their respective sale fees. The sale estimate is capped
+by the lower quartile of daily prices from eligible local listing movements when available.
+The screen ignores observations outside 50–150% of regional fair value or across gaps over
+eight hours, and counts at most three observations per day. It requires five accepted
+observations across at least three of the last seven days. The watchlist shows positive
+spreads with thin evidence, unusually low entries, or fast-falling prices on local value ideas.
+The feed cannot distinguish purchases from all withdrawals or verify World Market liquidity.
+Expand a strategy row for its break-even sale price and the price required to meet the return
+target. The holding scenario under Strategies compares the after-fee return with an optional
+inflation assumption over the same period.
+
+The offline price experiment runs with `python -m aion2.forecast --fetch` from the repository
+root. Rerun without `--fetch` to replay the saved sample. See the
+[forecasting research note](docs/game-economy-forecasting.md) for the methodology and results.
+
+Run `python -m aion2 compare` from the repository root to build the market snapshot. The dev app can
+also refresh it from the header. Market and recipe timestamps flag quotes more than a day old.
 
 ```bash
 cd web && npm install && npm run dev      # http://localhost:5173

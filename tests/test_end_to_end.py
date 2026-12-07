@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from aion2 import analysis, collect, db, report
+from aion2 import analysis, collect, compare, db, report
 from aion2.config import Config
 from tests import fake_api
 
@@ -45,6 +45,19 @@ class EndToEnd(unittest.TestCase):
         self.assertAlmostEqual(idea.metrics["net"], 520000 * 0.95 - 392000)
         self.assertAlmostEqual(idea.metrics["consistency"], 44 / 56)
         self.assertTrue(any("Star Dragon Scale" in r and "craft" in r for r in idea.reasons))
+
+    def test_dashboard_exports_resale_depth_and_incomplete_recipe_quotes(self):
+        home, peers = compare.collect(self.cfg, log=lambda *a: None)
+        dashboard = compare.build(self.conn, home, peers, cfg=self.cfg)
+        self.assertEqual(dashboard["home_id"], self.server_id)
+        self.assertTrue(dashboard["market_as_of"])
+        flip = next(quote for quote in dashboard["flips"] if quote["name"] == "Cheap Ore")
+        self.assertEqual(flip["qty"], 3)
+        self.assertAlmostEqual(flip["net_per_unit"], flip["resale"] * (1 - self.cfg.sales_fee) - flip["unit_cost"])
+        craft = next(quote for quote in dashboard["crafts"] if quote["name"] == "Splendent Blade")
+        self.assertEqual(craft["cost"], 392000)
+        self.assertTrue(any(material["name"] == "Star Dragon Scale" for material in craft["materials"]))
+        self.assertTrue(any(quote["missing"] for quote in dashboard["crafts"]))
 
     def test_speculation_patterns(self):
         by_name = {i.name: i for i in self.ideas["speculate"]}

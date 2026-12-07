@@ -10,6 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const DATA = path.join(ROOT, 'reports/compare.json')
 const PREV_DATA = path.join(ROOT, 'reports/compare.prev.json') // copy of the run before the latest
 const BOT_DATA = path.join(ROOT, 'reports/bot.json')
+const MARKET_CONTEXT = path.join(ROOT, 'reports/market-context.json')
 // what you hold, from the Sell view: [{key, name, qty, paid}]
 const HOLDINGS = path.join(ROOT, 'reports/holdings.json')
 
@@ -30,6 +31,81 @@ function comparisonData(): Plugin {
   return {
     name: 'comparison-data',
     configureServer(server) {
+      server.middlewares.use('/shadow-journal', async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store')
+        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
+          res.statusCode = 403
+          res.end('Journal access is local only.')
+          return
+        }
+        let args = ['report']
+        if (req.method === 'POST') {
+          const origin = req.headers.origin
+          if (origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) {
+            res.statusCode = 403
+            res.end('Open the Market Desk locally to track an idea.')
+            return
+          }
+          const query = new URL(req.url ?? '/', 'http://localhost').searchParams
+          const review = query.get('review')
+          const key = query.get('key') ?? ''
+          const kind = query.get('kind') ?? ''
+          const snapshot = query.get('snapshot') ?? ''
+          if (review && /^[1-9]\d{0,11}$/.test(review)) {
+            try {
+              let body = ''
+              req.setEncoding('utf8')
+              for await (const chunk of req) {
+                body += chunk
+                if (body.length > 4096) {
+                  res.statusCode = 413
+                  res.end('Review is too long.')
+                  return
+                }
+              }
+              const { price, note } = JSON.parse(body)
+              if ((price !== null && (!Number.isSafeInteger(price) || price <= 0))
+                || typeof note !== 'string' || note.length > 500 || note.includes('\0') || (price === null && !note.trim())) {
+                throw new Error('Invalid review')
+              }
+              args = ['record', review, 'open', '--note=' + note]
+              if (price !== null) args.push('--price', String(price))
+            } catch {
+              res.statusCode = 400
+              res.end('Enter a positive whole Kina price or a market note.')
+              return
+            }
+          } else if (review !== null || !/^\d{1,12}$/.test(key) || !['value', 'spread'].includes(kind) || !Number.isFinite(Date.parse(snapshot))) {
+            res.statusCode = 400
+            res.end('Invalid strategy or snapshot.')
+            return
+          } else {
+            args = ['track', key, kind, '--watch', '--snapshot=' + snapshot]
+          }
+        } else if (req.method !== 'GET') {
+          res.statusCode = 405
+          res.end()
+          return
+        }
+        execFile(path.join(ROOT, '.venv/bin/python'), ['-m', 'aion2.shadow', ...args], { cwd: ROOT, timeout: 5_000 }, (error, stdout, stderr) => {
+          if (error) {
+            res.statusCode = req.method === 'POST' ? 409 : 500
+            res.end(stderr.trim().split('\n').at(-1)?.replace(/^.*error: /, '') || 'Could not open the journal.')
+            return
+          }
+          res.setHeader('Content-Type', 'application/json')
+          res.end(args[0] === 'record' ? '{"saved":true}' : stdout)
+        })
+      })
+      server.middlewares.use('/market-context.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json')
+        if (!fs.existsSync(MARKET_CONTEXT)) {
+          res.statusCode = 404
+          res.end()
+          return
+        }
+        res.end(fs.readFileSync(MARKET_CONTEXT))
+      })
       // the dashboard's refresh button: fetch fresh prices and rebuild compare.json
       server.middlewares.use('/refresh', (req, res) => {
         if (req.method !== 'POST') {
@@ -82,6 +158,7 @@ function comparisonData(): Plugin {
     generateBundle() {
       const data = [DATA, PREV_DATA].find((f) => fs.existsSync(f))
       if (data) this.emitFile({ type: 'asset', fileName: 'compare.json', source: fs.readFileSync(data) })
+      if (fs.existsSync(MARKET_CONTEXT)) this.emitFile({ type: 'asset', fileName: 'market-context.json', source: fs.readFileSync(MARKET_CONTEXT) })
       // the slash-command function (../vercel) and the data it answers from (bot.json, from `python -m aion2 publish`)
       const fn = path.join(ROOT, 'vercel')
       this.emitFile({ type: 'asset', fileName: 'api/discord.py', source: fs.readFileSync(path.join(fn, 'api/discord.py')) })
