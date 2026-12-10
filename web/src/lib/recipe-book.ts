@@ -50,10 +50,14 @@ export function recipeTotals(settings: Pick<Recipe, 'success' | 'combo' | 'combo
   materials: (number | null)[], sale: number | null, fee: number) {
   const yieldPerCraft = settings.success * (1 - settings.combo + settings.combo * settings.comboSuccess * settings.comboYield)
   const expected = yieldPerCraft * settings.batch
-  const costPerCraft = materials.every((cost) => cost != null) ? materials.reduce((sum, cost) => sum + cost, 0) : null
+  const knownCraftCost = materials.reduce<number>((sum, cost) => sum + (cost ?? 0), 0)
+  const knownBatchCost = knownCraftCost * settings.batch
+  const proceeds = sale != null || expected === 0 ? expected * (sale ?? 0) * (1 - fee) : null
+  const remainingBudget = proceeds == null ? null : proceeds - knownBatchCost
+  const costPerCraft = materials.every((cost) => cost != null) ? knownCraftCost : null
   const batchCost = costPerCraft == null ? null : costPerCraft * settings.batch
   const perItem = costPerCraft != null && yieldPerCraft > 0 ? costPerCraft / yieldPerCraft : null
   const breakEven = perItem != null && fee < 1 ? Math.ceil(perItem / (1 - fee)) : null
-  const profit = batchCost != null && (sale != null || expected === 0) ? expected * (sale ?? 0) * (1 - fee) - batchCost : null
-  return { expected, costPerCraft, batchCost, perItem, breakEven, profit }
+  const profit = batchCost == null ? null : remainingBudget
+  return { expected, costPerCraft, batchCost, perItem, breakEven, profit, knownBatchCost, proceeds, remainingBudget }
 }

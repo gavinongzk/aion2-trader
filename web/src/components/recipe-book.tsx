@@ -120,15 +120,26 @@ function RecipeCalculator({ recipe, prices, overrides, canEdit, saveOverride }: 
   const fee = recipe.registration + (world ? WORLD_FEE : recipe.serverTax)
   const totals = recipeTotals({ batch, success, combo, comboSuccess, comboYield },
     materials.map(({ value, quantity }) => value == null ? null : value * quantity), sale, fee)
-  const missing = materials.filter(({ value }) => value == null).map(({ name }) => name)
+  const missing = materials.filter(({ value }) => value == null)
   const manual = Boolean(listing) || materials.some(({ source }) => source === 'Shared override')
   const result = totals.profit == null ? null : Math.round(totals.profit)
-  const proceeds = totals.profit == null || totals.batchCost == null ? null : totals.profit + totals.batchCost
-  const missingPrices = [missing.length ? `ingredient prices for ${missing.join(', ')}` : '', sale == null ? 'a sale price' : ''].filter(Boolean)
+  const { proceeds, remainingBudget } = totals
+  const missingNames = missing.map(({ name }) => name).join(', ')
+  const cap = missing.length === 1 && remainingBudget != null
+    ? remainingBudget / (missing[0].quantity * batch) : null
   const verdict = totals.expected === 0 ? {
     tone: 'loss', label: 'Skip this batch', why: 'The current craft odds produce zero expected items.',
+  } : result == null && remainingBudget != null && remainingBudget <= 0 ? {
+    tone: 'loss', label: 'Skip at this price',
+    why: `Known ingredients already cost ${amount(totals.knownBatchCost)} Kina against ${amount(proceeds)} Kina in expected proceeds. There is no profit even if ${missingNames} costs nothing.`,
+  } : result == null && remainingBudget != null ? {
+    tone: 'wait', label: 'Craft only below this cost',
+    why: cap != null
+      ? `Break-even for ${missingNames} is ${decimal.format(cap)} Kina each. Pay less to make a profit, or skip if it costs more.`
+      : `Spend less than ${amount(remainingBudget)} Kina total on ${missingNames} for this batch to make a profit.`,
   } : result == null ? {
-    tone: 'wait', label: 'Need prices', why: `Add ${missingPrices.join(' and ')} to calculate profit.`,
+    tone: 'wait', label: 'Sale price needed',
+    why: missing.length ? `Enter a sale price to see what you can afford to pay for ${missingNames}.` : 'Enter a sale price to compare it with the break-even price.',
   } : result === 0 ? {
     tone: 'wait', label: 'Break even', why: 'Expected sale proceeds after fees roughly equal the batch cost.',
   } : {
@@ -148,7 +159,7 @@ function RecipeCalculator({ recipe, prices, overrides, canEdit, saveOverride }: 
               {result > 0 ? '+' : '−'}{count(Math.abs(result))} Kina
             </span>}</h3>
             <p>{verdict.why}</p>
-            {totals.expected > 0 && result != null && <small>
+            {totals.expected > 0 && proceeds != null && <small>
               Assumes the expected output sells at {amount(sale)} Kina each{manual ? ' using your overrides' : ''}{world && !listing ? ' using a regional price estimate' : ''}.
             </small>}
           </div>
