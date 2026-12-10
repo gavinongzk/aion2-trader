@@ -1,0 +1,373 @@
+{
+  "recipes": [
+    {
+      "name": "Superior Speed Scroll",
+      "ingredients": [
+        {
+          "name": "Speed Scroll (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Ruby Powder",
+          "quantity": 3,
+          "itemKey": 610740010
+        },
+        {
+          "name": "Asvata Paper",
+          "quantity": 1,
+          "itemKey": 610740012
+        },
+        {
+          "name": "Professional Ink (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.88112582,
+      "combo": 0,
+      "comboSuccess": 0.88112582,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Superior Courage Scroll",
+      "ingredients": [
+        {
+          "name": "Courage Scroll (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Sapphire Powder",
+          "quantity": 3,
+          "itemKey": 610740008
+        },
+        {
+          "name": "Asvata Paper",
+          "quantity": 1,
+          "itemKey": 610740012
+        },
+        {
+          "name": "Professional Ink (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.87258962,
+      "combo": 0,
+      "comboSuccess": 0.87258962,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Superior Benediction Scroll",
+      "ingredients": [
+        {
+          "name": "Benediction Scroll (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Diamond Powder",
+          "quantity": 3,
+          "itemKey": 610740009
+        },
+        {
+          "name": "Asvata Paper",
+          "quantity": 1,
+          "itemKey": 610740012
+        },
+        {
+          "name": "Professional Ink (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.85152109,
+      "combo": 0,
+      "comboSuccess": 0.85152109,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Artisan's Ohkra Fried Meat",
+      "ingredients": [
+        {
+          "name": "Ohkra",
+          "quantity": 3,
+          "itemKey": 610680050
+        },
+        {
+          "name": "Fresh Raw Meat",
+          "quantity": 3,
+          "itemKey": 610531001
+        },
+        {
+          "name": "Ulmus Oil (Bound)",
+          "quantity": 5,
+          "itemKey": null
+        }
+      ],
+      "success": 0.90888924,
+      "combo": 0.3,
+      "comboSuccess": 0.90888924,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Artisan's Grilled Pujery",
+      "ingredients": [
+        {
+          "name": "Pujery",
+          "quantity": 3,
+          "itemKey": 610680054
+        },
+        {
+          "name": "Fresh Fruit",
+          "quantity": 3,
+          "itemKey": 610531002
+        },
+        {
+          "name": "Abex Butter (Bound)",
+          "quantity": 5,
+          "itemKey": null
+        }
+      ],
+      "success": 0.90888924,
+      "combo": 0.3,
+      "comboSuccess": 0.90888924,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Dark Dragon's Beef Wellington",
+      "ingredients": [
+        {
+          "name": "Soft Balaur Meat",
+          "quantity": 1,
+          "itemKey": 610512002
+        },
+        {
+          "name": "Conide",
+          "quantity": 3,
+          "itemKey": 610680053
+        },
+        {
+          "name": "Ohkra",
+          "quantity": 3,
+          "itemKey": 610680050
+        },
+        {
+          "name": "Ulmus Oil (Bound)",
+          "quantity": 5,
+          "itemKey": null
+        },
+        {
+          "name": "Odyle",
+          "quantity": 1,
+          "itemKey": 610610013
+        }
+      ],
+      "success": 0.79596315,
+      "combo": 0.3,
+      "comboSuccess": 0.79596315,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Dark Dragon's Chopped Steak",
+      "ingredients": [
+        {
+          "name": "Soft Balaur Meat",
+          "quantity": 1,
+          "itemKey": 610512002
+        },
+        {
+          "name": "Raydam",
+          "quantity": 3,
+          "itemKey": 610680051
+        },
+        {
+          "name": "Morfa",
+          "quantity": 3,
+          "itemKey": 610680049
+        },
+        {
+          "name": "Altgard Pepper (Bound)",
+          "quantity": 5,
+          "itemKey": null
+        },
+        {
+          "name": "Odyle",
+          "quantity": 1,
+          "itemKey": 610610013
+        }
+      ],
+      "success": 0.90888,
+      "combo": 0.3,
+      "comboSuccess": 0.90888,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Dark Dragon's Seafood Pasta",
+      "ingredients": [
+        {
+          "name": "Soft Balaur Meat",
+          "quantity": 1,
+          "itemKey": 610512002
+        },
+        {
+          "name": "Pujery",
+          "quantity": 4,
+          "itemKey": 610680054
+        },
+        {
+          "name": "Conide",
+          "quantity": 2,
+          "itemKey": 610680053
+        },
+        {
+          "name": "Raw Triora Noodles",
+          "quantity": 5,
+          "itemKey": null
+        },
+        {
+          "name": "Odyle",
+          "quantity": 1,
+          "itemKey": 610610013
+        }
+      ],
+      "success": 0.90888,
+      "combo": 0.3,
+      "comboSuccess": 0.90888,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Superior Life Potion",
+      "ingredients": [
+        {
+          "name": "Life Potion (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Azpha",
+          "quantity": 1,
+          "itemKey": 610670043
+        },
+        {
+          "name": "Professional Glass Bottle (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.90888924,
+      "combo": 0.25,
+      "comboSuccess": 0.90888924,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Superior Life Serum",
+      "ingredients": [
+        {
+          "name": "Life Serum (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Fresh Azpha",
+          "quantity": 1,
+          "itemKey": 610670047
+        },
+        {
+          "name": "Professional Glass Bottle (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.88112582,
+      "combo": 0.25,
+      "comboSuccess": 0.88112582,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Superior Healing Potion",
+      "ingredients": [
+        {
+          "name": "Healing Potion",
+          "quantity": 1,
+          "itemKey": null
+        },
+        {
+          "name": "Fresh Calendula",
+          "quantity": 1,
+          "itemKey": 610670048
+        },
+        {
+          "name": "Professional Glass Bottle (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.88112582,
+      "combo": 0.25,
+      "comboSuccess": 0.88112582,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    },
+    {
+      "name": "Mana Potion",
+      "ingredients": [
+        {
+          "name": "Calendula",
+          "quantity": 1,
+          "itemKey": 610670044
+        },
+        {
+          "name": "Spiritstone Powder",
+          "quantity": 1,
+          "itemKey": 610740001
+        },
+        {
+          "name": "Professional Glass Bottle (Bound)",
+          "quantity": 1,
+          "itemKey": null
+        }
+      ],
+      "success": 0.90888924,
+      "combo": 0.25,
+      "comboSuccess": 0.90888924,
+      "comboYield": 2,
+      "batch": 100,
+      "registration": 0.02,
+      "serverTax": 0.1
+    }
+  ]
+}

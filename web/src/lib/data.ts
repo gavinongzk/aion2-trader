@@ -176,7 +176,7 @@ export interface Comparison {
   regional?: Record<string, RegionalPrice>
   strategies?: StrategyIdea[]
   resale?: StrategyIdea[]
-  resale_items?: Pick<Valuation, 'key' | 'name' | 'now'>[]
+  resale_items?: (Pick<Valuation, 'key' | 'name' | 'now'> & { captured_at?: string | null })[]
 }
 
 export interface StrategyIdea {

@@ -249,6 +249,24 @@ cd web && npm install && npm run dev      # http://localhost:5173
 npm run build                             # static site in web/dist, compare.json included
 ```
 
+### Sync recipe material prices
+
+Each material override applies to all recipes on the selected server. Enter a price and press Enter
+or move out of the field to save it. Clear the field to restore the Exchange price.
+
+To use the same overrides on multiple devices, apply
+`supabase/migrations/20261210000000_recipe_material_prices.sql` to your Supabase project. Enable
+email sign-in and allow the app's URLs in Authentication → URL Configuration, including
+`http://127.0.0.1:5173/` for the local preview. Keep Supabase's email template set to send a sign-in
+link. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to `web/.env.local` and restart
+Vite. The browser uses the project's publishable or legacy anon key. The service-role key belongs
+only in server configuration.
+
+For the GitHub Actions deployment, set the repository variable `SUPABASE_PUBLISHABLE_KEY`.
+The build uses the existing `SUPABASE_URL` secret. Add the hosted app's URL to the same authentication
+allowlist. Open **Craft for profit** and sign in with the same email on each device. Overrides saved
+while signed out stay in that browser.
+
 ## The three strategies
 
 **Flip.** An item listed below what it usually sells for. The resale price is the lower of its

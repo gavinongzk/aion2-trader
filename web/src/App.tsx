@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, ChevronRight, ExternalLink, Hammer, RefreshCw, Search, ShoppingBag, Store, TrendingUp, Waypoints } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Clock3, ExternalLink, Hammer, RefreshCw, Search, Server, ShoppingBag, Store, TrendingUp, Waypoints } from 'lucide-react'
 
 import { HoldingsTable } from '@/components/holdings-table'
+import { RecipeBook } from '@/components/recipe-book'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { count, kina, loadComparison, refreshComparison, sectionLabel, type Comparison, type StrategyIdea } from '@/lib/data'
 import { WORLD_FEE, craftReturn, personalBuy, purchaseAction } from '@/lib/opportunities'
@@ -10,10 +11,10 @@ import './market.css'
 const ItemDetail = lazy(() => import('@/components/item-detail').then((module) => ({ default: module.ItemDetail })))
 
 const modes = {
-  buy: { name: 'Buy for use', icon: ShoppingBag, title: 'Buy for less.', note: 'Find items priced below what they usually cost on your server.' },
-  sell: { name: 'Sell for profit', icon: TrendingUp, title: 'Sell for profit.', note: 'Estimate what your stock is worth and find resale opportunities after fees.' },
-  craft: { name: 'Craft for profit', icon: Hammer, title: 'Craft for profit.', note: 'Compare recipe costs with estimated sale proceeds after fees.' },
-  strategies: { name: 'Strategies', icon: Waypoints, title: 'Trading strategies.', note: 'Screen discounted buys and cross-market spreads for repeat turnover and profit after fees.' },
+  buy: { name: 'Buy for use', icon: ShoppingBag, title: 'Market listings', note: 'Compare current asks with your target prices.' },
+  sell: { name: 'Sell for profit', icon: TrendingUp, title: 'Resale desk', note: 'Value your holdings and compare resale opportunities after fees.' },
+  craft: { name: 'Craft for profit', icon: Hammer, title: 'Crafting', note: 'Check whether your recipe is worth making at current prices.' },
+  strategies: { name: 'Strategies', icon: Waypoints, title: 'Trading strategies', note: 'Screen discounted buys and cross-market spreads for turnover and profit.' },
 } as const
 type Mode = keyof typeof modes
 
@@ -30,27 +31,37 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(true)
   const [mode, setMode] = useState<Mode>('buy')
   const [selected, setSelected] = useState<number | null>(null)
+  const requestPending = useRef(false)
 
-  async function load(refresh = false) {
+  const load = useCallback(async (refresh = false) => {
+    if (requestPending.current) return
+    requestPending.current = true
     setRefreshing(true)
-    setError('')
     try {
       setData(await (refresh ? refreshComparison() : loadComparison()))
+      setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
+      requestPending.current = false
       setRefreshing(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    let active = true
-    loadComparison().then(
-      (snapshot) => { if (active) setData(snapshot) },
-      (err: unknown) => { if (active) setError(err instanceof Error ? err.message : String(err)) },
-    ).finally(() => { if (active) setRefreshing(false) })
-    return () => { active = false }
-  }, [])
+    const initial = window.setTimeout(() => void load(), 0)
+    let collectedAt = Date.now()
+    const snapshots = window.setInterval(() => {
+      if (requestPending.current) return
+      const collect = import.meta.env.DEV && Date.now() - collectedAt >= 3_600_000
+      if (collect) collectedAt = Date.now()
+      void load(collect)
+    }, 60_000)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(snapshots)
+    }
+  }, [load])
 
   const home = data?.servers.find((server) => server.id === data.home_id)
   const stamp = data?.market_as_of ?? data?.generated_at
@@ -62,9 +73,12 @@ export default function App() {
     <TooltipProvider delayDuration={100}>
       <div className="market">
         <header className="market-header">
-          <div className="market-brand"><Store size={22} /><span>Aion 2 <strong>Market Desk</strong></span></div>
+          <div className="market-brand"><span className="market-brand-icon"><Store size={19} /></span><span>Aion 2 <strong>Market Desk</strong></span></div>
           <div className="market-meta">
-            {home && <span>{home.name} · {data?.region} · {home.faction}</span>}
+            {stamp && <span className={oldMarket ? 'market-feed market-stale' : 'market-feed'}><Clock3 size={14} />
+              {oldMarket ? 'Stale snapshot' : 'Snapshot'} · {date(stamp)} SGT
+            </span>}
+            {home && <span className="market-server"><Server size={15} /><strong>{home.name}</strong><span>{data?.region} · {home.faction}</span></span>}
             {import.meta.env.DEV && (
               <button className="market-button" onClick={() => void load(true)} disabled={refreshing}>
                 <RefreshCw size={15} /> {refreshing ? 'Refreshing…' : 'Refresh prices'}
@@ -72,30 +86,38 @@ export default function App() {
             )}
           </div>
         </header>
-        <main className="market-main">
+        <div className="market-shell">
           <nav className="market-nav" aria-label="Trading workflow">
             {(Object.keys(modes) as Mode[]).map((key) => {
               const { icon: Icon, name } = modes[key]
               return <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)}><Icon size={18} />{name}</button>
             })}
           </nav>
+        <main className="market-main">
           <div className="market-intro">
             <div>
               <h1>{modes[mode].title}</h1>
               <p>{modes[mode].note}</p>
             </div>
-            {stamp && <p className={stale(stamp) ? 'market-stale' : ''}>
-              {stale(stamp) ? 'Stale snapshot · ' : 'Market snapshot · '}{date(stamp)} SGT
-            </p>}
           </div>
           {error && <div className="market-alert" role="alert">
             <p>{data ? 'Refresh failed. Showing the last loaded snapshot.' : 'Could not load market data.'} {error}</p>
             {!data && <button className="market-button" onClick={() => void load()} disabled={refreshing}>Retry</button>}
           </div>}
           {!data && !error && <p role="status">Loading market data…</p>}
-          {data && mode === 'buy' && <BuyDesk data={data} select={setSelected} oldMarket={oldMarket} />}
+          {data && mode === 'buy' && <>
+            {home && <dl className="market-kpis">
+              <div><dt>Listed items</dt><dd>{count(home.items)}</dd></div>
+              <div><dt>Active listings</dt><dd>{count(home.listings)}</dd></div>
+              <div><dt>Servers compared</dt><dd>{count(data.servers.length)}</dd></div>
+            </dl>}
+            <BuyDesk data={data} select={setSelected} oldMarket={oldMarket} />
+          </>}
           {data && mode === 'sell' && <SellDesk data={data} select={setSelected} oldMarket={oldMarket} />}
-          {data && mode === 'craft' && <CraftDesk data={data} oldMarket={oldMarket} />}
+          {data && mode === 'craft' && <>
+            <RecipeBook data={data} />
+            <CraftDesk data={data} oldMarket={oldMarket} />
+          </>}
           {data && mode === 'strategies' && <StrategyDesk data={data} oldMarket={oldMarket} />}
           <footer className="market-footer">
             <span>Prices in Kina{data ? ` · Server fee ${percent(data.model.fee)} · World fee ${percent(WORLD_FEE)}` : ''}</span>
@@ -105,6 +127,7 @@ export default function App() {
             </div>
           </footer>
         </main>
+        </div>
       </div>
       {details && <Suspense fallback={<p className="market-loading" role="status">Loading item details…</p>}>
         <ItemDetail valuation={item} item={data.items.find((entry) => entry.key === item.key)}
@@ -517,8 +540,17 @@ function CraftDesk({ data, oldMarket }: { data: Comparison; oldMarket: boolean }
     </div>
     <div className="market-scroll" role="region" aria-label="Recipe margins" tabIndex={0}>
       <table className="market-table">
-        <thead><tr><th scope="col">Recipe</th><th scope="col">Input cost</th><th scope="col">Sale estimate</th><th scope="col">After fee</th><th scope="col">Est. net profit</th></tr></thead>
-        <tbody>{rows?.map(({ quote, cost, sale, payout, net, roi, basis }) => <tr key={quote.key}>
+        <thead><tr><th scope="col">Recipe</th><th scope="col">Verdict</th><th scope="col">Input cost</th><th scope="col">Sale estimate</th><th scope="col">After fee</th><th scope="col">Est. net profit</th></tr></thead>
+        <tbody>{rows?.map(({ quote, cost, sale, payout, net, roi, basis }) => {
+          const status = oldMarket || stale(quote.as_of) ? ['wait', 'Refresh prices', 'Market or recipe quote is stale']
+            : net == null ? ['wait', 'Need prices', sale == null ? 'Output price unavailable' : 'Complete current input costs needed']
+            : net < 0 ? ['loss', 'Skip', 'Proceeds fall short of input cost']
+            : net === 0 ? ['wait', 'Break even', 'Proceeds cover costs with no profit']
+            : quote.carried ? ['wait', 'Verify costs', 'Some ingredient quotes are older']
+            : !quote.liquidity?.passes ? ['wait', 'Watch', 'Profit possible, turnover unverified']
+            : world ? ['wait', 'Verify demand', 'Profit based on a regional sale estimate']
+            : ['gain', 'Worth crafting', 'Estimated proceeds exceed costs']
+          return <tr key={quote.key}>
           <td>
             <details className="market-disclosure"><summary>{quote.name}</summary>
               <p>Recipe quote · {date(quote.as_of)} SGT</p>
@@ -534,17 +566,14 @@ function CraftDesk({ data, oldMarket }: { data: Comparison; oldMarket: boolean }
                 : 'Local turnover evidence unavailable for this output.'}
                 {world && ' Check World Market depth in game.'}</p>
             </details>
-            <div className="market-decision">{oldMarket || stale(quote.as_of) ? 'Refresh quotes' : net == null ? 'Check missing prices'
-              : net <= 0 ? 'Skip at these prices' : !quote.liquidity?.passes ? 'Watch · thin or unknown turnover'
-                : 'Verify demand and costs'}</div>
-            {net != null && <small>Estimated net {delta(net)} Kina</small>}
             <small>{[quote.category, stale(quote.as_of) && 'Stale quote', quote.missing && 'Missing inputs',
               quote.carried && 'Older input prices'].filter(Boolean).join(' · ')}</small>
           </td>
+          <td className="craft-table-verdict"><span className="craft-badge" data-tone={status[0]}>{status[1]}</span><small>{status[2]}</small></td>
           <td>{units(cost)}</td><td>{units(sale)}<small>{basis}</small></td><td>{units(payout)}</td>
           <td className={tone(net)}>{net != null && net > 0 && <ArrowUpRight size={15} />}{delta(net)}<small>{percent(roi)} return</small></td>
-        </tr>)}
-        {!rows?.length && <tr><td colSpan={5} className="market-empty">
+        </tr>})}
+        {!rows?.length && <tr><td colSpan={6} className="market-empty">
           {data.crafts ? 'No matching recipe quotes. Try clearing the filters.' : 'Recipe quotes will appear with the next rebuilt market snapshot.'}
         </td></tr>}</tbody>
       </table>
