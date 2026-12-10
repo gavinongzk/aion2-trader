@@ -3,6 +3,7 @@ config.toml
 reports/
 __pycache__/
 .env
+.env.local
 .venv/
 *.lock
 *.db.gz

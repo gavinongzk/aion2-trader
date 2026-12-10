@@ -17,8 +17,9 @@ const HOLDINGS = path.join(ROOT, 'reports/holdings.json')
 // one compare at a time: a second click while one runs waits for the same run
 let running: Promise<void> | null = null
 function runCompare(): Promise<void> {
+  const python = path.join(ROOT, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python')
   running ??= new Promise<void>((resolve, reject) => {
-    execFile(path.join(ROOT, '.venv/bin/python'), ['-m', 'aion2', 'compare'], { cwd: ROOT, timeout: 10 * 60_000, env: { ...process.env, PYTHON_COLORS: '0' } }, (err, _out, stderr) => {
+    execFile(python, ['-m', 'aion2', 'compare'], { cwd: ROOT, timeout: 10 * 60_000, env: { ...process.env, PYTHON_COLORS: '0' } }, (err, _out, stderr) => {
       if (!err) return resolve()
       const last = stderr.trim().split('\n').at(-1)
       reject(new Error(last || err.message))

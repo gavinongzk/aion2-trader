@@ -201,7 +201,7 @@ def build(conn, home_id: int, servers: list[dict], min_servers: int = 5, min_lis
         data.update(trading_data(conn, home_id, profiles, cfg, data["regional"]))
         catalog = conn.execute("SELECT item_key, name, price, captured_at FROM items WHERE server_id=?", (home_id,)).fetchall()
         data["resale_items"] = [{"key": row["item_key"], "name": row["name"] or str(row["item_key"]),
-                                 "now": row["price"]} for row in catalog]
+                                 "now": row["price"], "captured_at": row["captured_at"]} for row in catalog]
         data["resale"] = strategies.screen(
             profiles, valued, data["regional"],
             catalog, cfg, datetime.now(timezone.utc), include_below_margin=True,
@@ -218,7 +218,7 @@ def write(data: dict, reports: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     # atomic: a crash mid-write must never leave a truncated compare.json; keep the previous good one
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if path.exists():
         shutil.copy2(path, path.with_name("compare.prev.json"))
     os.replace(tmp, path)
